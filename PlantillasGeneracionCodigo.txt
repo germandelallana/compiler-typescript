@@ -1,0 +1,183 @@
+// Plantillas de generación de código
+
+
+// Función de código address para expresiones lvalue
+
+address[[ArrayAccess:expression1 -> expression2 expression3]]()=
+    address[[expression2]]()
+    value[[expression3]]()
+    cg.convertTo(expression3.type, IntType.getInstance());
+    <pushi> expression1.type.numberOfBytes()
+    <muli>
+    <addi>
+
+address[[FieldAccess:expression1 -> expression2 ID]]()=
+    address[[expression2]]()
+    <pushi> expression2.type.getField(expression1.name).offset
+    <addi>
+
+
+address[[Variable:expression -> ID]]()=
+    if(expression.definition.scope == 0){
+        <pusha> expression.definition.offset
+    }else{
+        <pusha bp>
+        <pushi> expression.definition.offset
+        <adddi>
+    }
+
+
+// Función de código value para expresiones
+
+value[[Variable:expression -> ID]]()=
+    address[[expression]]()
+    <load> expression.type.suffix()
+
+value[[ArrayAccess:expression1 -> expression2 expression3]]()=
+    address[[expression1]]()
+    <load> expression1.type.suffix()
+
+value[[FieldAccess:expression1 -> expression2 ID]]()=
+    address[[expression1]]()
+    <load> expression1.type.suffix()
+
+value[[Invocation:expression1 -> expression2 expression3*]]()=
+    for(int i=0; i < expression3*.size(); i++){
+        value[[expression3*.get(i)]]()
+        cg.convertTo(expression3*.get(i).type, expression2.type.parameters.get(i).type);
+    }
+    <call> expression2.name
+
+value[[CharLiteral:expression -> CHAR_CONSTANT]]()=
+    <pushb> expression.value
+
+value[[IntLiteral:expression -> INT_CONSTANT]]()=
+    <pushi> expression.value
+
+value[[NumberLiteral:expression -> REAL_CONSTANT]]()=
+    <pushf> expression.value
+
+value[[Arithmetic:expression1 -> expression2 (+|-|*|/|%) expression3]]()=
+    value[[expression2]]()
+    cg.convertTo(expression2.type, expression1.type)
+    value[[expression3]]()
+    cg.convertTo(expression3.type, expression1.type)
+    cg.arithmetic(expression1.operator, expression1.type)
+
+value[[Comparative:expression1 -> expression2 (>|>=|<|<=|!=|==) expression3]]()=
+    value[[expression2]]()
+    value[[expression3]]()
+
+    Type typeBigger = expression2.type.bigger(expression3.type)
+    if(typeBigger == expression2.type){
+        cg.convertTo(expression3.type, expression2.type)
+    }else if(typeBigger == expression3.type){
+        cg.convertTo(expression2.type, expression3.type)
+    }
+    cg.comparative(expression1.operator, typeBigger)
+
+value[[Logical:expression1 -> expression2 (&&  | ||) expression3]]()=
+    value[[expression2]]
+    cg.convertTo(expression2.type, IntType.getInstance())
+    value[[expression3]]
+    cg.convertTo(expression3.type, IntType.getInstance())
+    cg.logical(expression1.operator)
+
+
+value[[UnaryNot:expression1 -> expression2]]()=
+    value[[expression2]]
+    cg.convertTo(expression2.type, IntType.getInstance())
+    <not>
+
+value[[UnaryMinus:expression1 -> expression2]]()=
+    <pushi> 0
+    cg.convertTo(IntType.getInstance(), expression1.type)
+    value[[expression2]]
+    cg.convertTo(expression2.type, expression1.type)
+    <sub> expression1.type.suffix()
+
+value[[Cast:expression1 -> expression2 type]]()=
+    value[[expression2]]
+    cg.convertTo(expression2, type)
+
+// Función de código execute para statements, definitions y program
+
+execute[[VariableDefinition:definition -> type ID]]() =
+     cg.comment(" * type.toString() definition.getName() <offset> definition.offset)
+
+execute[[Program:program -> definition*]]()=
+    for(Definition def:definition*){
+        if(def instanceof VariableDefinition){
+            execute[[def]]()
+        }
+    }
+    <call> main
+    <halt>
+    for(Definition def: definition*){
+        if(def instanceof FunctionDefinition){
+            execute[[def]]()
+        }
+    }
+
+execute[[FunctionType:type1 -> type2 variableDefinition*]]()=
+    variableDefinition*.forEach(def -> execute[[def]])
+
+execute[[FunctionDefinition:definition -> type ID statement*]]()=
+    ID <:>
+    execute[[type]]()
+    <enter> definition.bytesLocalSum
+    int bytesParams = type.parameters.map(p-> p.type.numberOfBytes()).sum();
+    statement*.forEach(stm -> execute[[stm]](definition))
+    if(type.returnType == VoidType){
+        <ret> 0, definition.bytesLocalSum, bytesParams
+    }
+
+execute[[Return:statement -> expression]](FunctionDefinition functionDefinition)=
+    value[[expression]]()
+    cg.convertTo(expression.type, functionDefinition.type.returnType)
+    int bytesParams = functionDefinition.type.parameters.map(p-> p.type.numberOfBytes()).sum();
+    <ret> functionDefinition.type.returnType.numberOfBytes(), functionDefinition.bytesLocalSum(), bytesParams
+
+
+execute[[While:statement1 -> expression statement2*]]()=
+    String cond = cg.nextLabel();
+    String end = cg.nextLabel();
+    cond <:>
+    value[[expression]]()
+    cg.convertTo(expression,IntType.getInstance());
+    <jz> end
+    statement2*.forEach(stmt -> execute[[stmt]]())
+    <jmp> cond
+    end <:>
+
+execute[[IfElse:statement1 -> expression statement2* statement3*]]()=
+    String else = cg.nextLabel();
+    String end = cg.nextLabel();
+    vale[[expression]]()
+    cg.convertTo(expression, IntType.getInstance());
+    <jz> else
+    statement2*.forEach(stmt-> execute[[stmt]]())
+    <jmp> end
+    else <:>
+    statement3*.forEach(stmt -> execute[[stmt]]())
+    end <:>
+
+execute[[Invocation:statement -> expression1 expression2*]]()=
+    value[[ (Expression) statement]]()
+    if(!(expression1.type.returnType == VoidType.getInstance())
+        <pop> expression1.type.returnType.suffix()
+
+execute[[Input:statement -> expression]]()=
+    address[[expression]]
+    <in> expression.type.suffix()
+    <store> expression.type.suffix()
+
+execute[[Log:statement -> expression]]()=
+    value[[expression]]
+    <out> expression.type.suffix()
+
+execute[[Assignment:statement -> expression1 expression2]]()=
+    address[[expression1]]
+    value[[expression2]]
+    cg.convertTo(expression2.type, expression1.type)
+    <store> expression1.type.suffix()

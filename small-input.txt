@@ -1,0 +1,8 @@
+
+
+// Main program
+
+function main(): void{
+let a:int;
+a= 3*(21+-32);
+}

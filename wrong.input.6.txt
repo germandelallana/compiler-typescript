@@ -1,0 +1,12 @@
+
+let a1:[10]int;
+let a2:[10]int;
+
+function f(): void{
+}
+
+function main(): void {
+  a1 = a2;		// Error 1, arraytype no promociona a arraytype
+  log a1;		// Error 2, igual para el examen se puede imprimir arrays
+  log f();		// Error 3, voidtype no puede imprimirse, solo se pueden imprimir tipos primitivos
+}

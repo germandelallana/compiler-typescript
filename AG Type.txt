@@ -1,0 +1,66 @@
+GRAMÁTICA ATRIBUIDA COMPROBACIÓN DE TIPOS
+
+A = {expression.type ∈ Type, statement.returnType ∈ Type}
+el atributo returnType en el visitor se representa enviando como parámetro en el método visit de FunctionDefinition
+el tipo de FunctionType a los hijos statement de FunctionDefinition para usarlo en el statement return
+
+
+G:
+    // Expressions
+    (1) IntLiteral: expression -> INT_CONSTANT
+    (2) Variable: expression -> ID
+    (3) NumberLiteral: expression -> REAL_CONSTANT
+    (4) CharLiteral: expression -> CHAR_CONSTANT
+    (5) Arithmetic: expression1 -> expression2 (* | / | % | + | -) expression3
+    (6) ArrayAccess: expression1 -> expression2 expression3
+    (7) Cast: expression1 -> expression2 type
+    (8) Comparative: expression1 -> expression2 (> | >= | < | <= | != | ==) expression3
+    (9) FieldAccess: expression1 -> expression2 ID
+    (10) Logical: expression1 -> expression2 (&& | ||)  expression3
+    (11) UnaryMinus: expression1 -> expression2
+    (12) UnaryNot: expression1 -> expression2
+    (13) Invocation: expression1 -> expression2 expression3*
+
+
+    // Statements
+    (14) Assignment: statement -> expression1 expression2
+    (15) IfElse: statement -> expression statement1* statement2*
+    (16) Input: statement -> expression
+    (17) Log: statement -> expression
+    (18) Return: statement -> expression
+    (19) While: statement -> expression statement*
+
+    //Definitions
+    (20) FunctionDefinition: definition -> ID type statement*
+
+
+
+R:
+
+    // Expressions
+    (1) expression.type = IntType.getInstance()
+    (2) expression.type = expression.definition.type
+    (3) expression.type = NumberType.getInstance()
+    (4) expression.type = CharType.getInstance()
+    (5) expression1.type = expression2.type.arithmetic(expression3.type)
+    (6) expression1.type = expression2.type.squareBrackets(expression3.type)
+    (7) expression1.type = expression2.type.cast(type)
+    (8) expression1.type = expression2.type.comparative(expression3.type)
+    (9) expression1.type = expression2.type.dot(ID);
+    (10) expression1.type = expression2.type.logical(expression3.type)
+    (11) expression1.type = expression2.type.arithmetic()
+    (12) expression1.type = expression2.tpe.logical()
+    (13) expression1.type = expression2.type.parenthesis(expression3*.type)
+
+
+    // Statements
+    (14) expression2.type.mustBePromotesTo(expression1.type)
+    (15) expression.type.mustBeLogical()
+    (16) expression.type.mustBeBuiltIn()
+    (17) expression.type.mustBeBuiltIn()
+    (18) expression.type.mustBePromotesTo(statement.returnType)
+    (19) expression.type.mustBeLogical()
+
+    //Definitions
+    (20) statement*.forEach(stm -> stm.returnType = type.returnType)
+
